@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Голосование — Выпускной 2026</title>
+
+</head>
+<body>
+
+    <!-- ==================== КНОПКИ РЕЖИМА ==================== -->
+    <div class="mode-toggle">
+        <button class="mode-btn mode-btn--active" onclick="switchMode('vote')" id="btnVote">📱 Голосование</button>
+        <button class="mode-btn" onclick="switchMode('results')" id="btnResults">📊 Результаты</button>
+    </div>
+
+    <!-- ==================== СТРАНИЦА ГОЛОСОВАНИЯ ==================== -->
+    <div class="vote-page" id="votePage">
+        <div class="card" id="voteCard">
+            <span class="card__icon">🎓</span>
+            <h1 class="card__title">Формат выпускного вечера</h1>
+            <p class="card__subtitle">Выберите один вариант.<br>Голос можно отдать только один раз.</p>
+
+            <div class="options" id="optionsContainer">
+                <!-- Кнопки создаются динамически -->
+            </div>
+
+            <div class="voted-overlay" id="votedOverlay">
+                <div class="voted-overlay__check">✅</div>
+                <p class="voted-overlay__title">Спасибо, ваш голос принят!</p>
+                <p class="voted-overlay__sub">Вы уже проголосовали. Текущие результаты:</p>
+                <div class="mini-results" id="miniResults"></div>
+                <p class="mini-results__total" id="miniTotal"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== СТРАНИЦА РЕЗУЛЬТАТОВ ==================== -->
+    <div class="results-page hidden" id="resultsPage">
+        <div class="results-header">
+            <span class="results-header__icon">🎓</span>
+            <h1 class="results-header__title" style="color: #f0f0f5;">Формат выпускного вечера</h1>
+            <p class="results-header__meta">
+                <span class="live-dot"></span> Онлайн &nbsp;|&nbsp;
+                Проголосовало: <strong id="resultsTotalCount">0</strong> &nbsp;|&nbsp;
+                Обновляется автоматически
+            </p>
+        </div>
+
+        <div class="results-grid">
+            <div class="donut-wrapper">
+                <div class="donut" id="donutChart" style="background: conic-gradient(#6c8cff 0% 25%, #ff7eb3 25% 50%, #7ef0d4 50% 75%, #ffbe5c 75% 100%);">
+                    <div class="donut__hole">
+                        <span class="donut__total" id="donutTotal" style="color: #f0f0f5;">0</span>
+                        <span class="donut__label">голосов</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bars" id="barsContainer"></div>
+        </div>
+
+        <div class="legend" id="legendContainer"></div>
+    </div>
+
+    <script>
+        // ==================== КОНФИГУРАЦИЯ ====================
+        // ВАЖНО: Замените на свой JSONBin Bin ID и API Key
+        // Бесплатная регистрация: https://jsonbin.io
+        const JSONBIN_BIN_ID = 'YOUR_BIN_ID'; // ← ЗАМЕНИТЬ
+        const JSONBIN_API_KEY = 'YOUR_API_KEY'; // ← ЗАМЕНИТЬ
+        const JSONBIN_URL = https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID};
+        const MASTER_KEY = '$2a$10$YOUR_MASTER_KEY'; // ← ЗАМЕНИТЬ (для записи)
+
+        // Варианты голосования
+        const OPTIONS = [
+            { id: 'a', emoji: '🍽️', letter: 'А', text: 'Торжественный банкет в ресторане', color: '#6c8cff' },
+            { id: 'b', emoji: '🌟', letter: 'Б', text: 'Вечеринка в стиле «Оскар» в школе', color: '#ff7eb3' },
+            { id: 'c', emoji: '🚢', letter: 'В', text: 'Теплоходная прогулка по реке', color: '#7ef0d4' },
+            { id: 'd', emoji: '🏕️', letter: 'Г', text: 'Выезд на природу с шашлыками', color: '#ffbe5c' }
+        ];
+        // ==================== ЛОКАЛЬНОЕ ХРАНИЛИЩЕ (запасной вариант) ====================
+        // Если JSONBin не настроен, используем localStorage (для теста на одном устройстве)
+        function getLocalVotes() {
+            const stored = localStorage.getItem('votes_data');
+            if (stored) return JSON.parse(stored);
+            const initial = {};
+            OPTIONS.forEach(o => initial[o.id] = 0);
+            return initial;
+        }
+
+        function saveLocalVotes(votes) {
+            localStorage.setItem('votes_data', JSON.stringify(votes));
+        }
+
+        function getLocalHasVoted() {
+            return localStorage.getItem('has_voted') === 'true';
+        }
+
+        function setLocalHasVoted() {
+            localStorage.setItem('has_voted', 'true');
+        }
+
+        // ==================== ЗАГРУЗКА ДАННЫХ ====================
+        async function fetchVotes() {
+            // Пробуем JSONBin
+            if (JSONBIN_BIN_ID !== 'YOUR_BIN_ID') {
+                try {
+                    const response = await fetch(JSONBIN_URL + '/latest', {
+                        headers: { 'X-Master-Key': MASTER_KEY }
+                    });
+                    if (response.ok) {
+                        const data = await response.json();
+                        return data.record.votes || data.record;
+                    }
+                } catch (e) {
+                    console.warn('JSONBin недоступен, использую localStorage');
+                }
+            }
+            // Запасной вариант — localStorage
+            return getLocalVotes();
+        }
+
+        async function saveVotes(votes) {
+            if (JSONBIN_BIN_ID !== 'YOUR_BIN_ID') {
+                try {
+                    await fetch(JSONBIN_URL, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Master-Key': MASTER_KEY
+                        },
+                        body: JSON.stringify({ votes })
+                    });
+                    return true;
+                } catch (e) {
+                    console.warn('JSONBin недоступен, сохраняю в localStorage');
+                }
+            }
+            saveLocalVotes(votes);
+            return true;
+        }
+
+        async function checkHasVoted() {
+            if (JSONBIN_BIN_ID !== 'YOUR_BIN_ID') {
+                // Проверяем localStorage + cookie
+            }
+            return getLocalHasVoted();
+        }
+
+        async function markAsVoted() {
+            setLocalHasVoted();
+            // Дополнительно ставим cookie (защита от очистки localStorage)
+            document.cookie = "has_voted=true; max-age=86400; path=/; SameSite=Lax";
+        }
+
+        // Проверка cookie
+        function checkCookieHasVoted() {
+            return document.cookie.split('; ').find(row => row.startsWith('has_voted='));
+        }
+
+        function hasVotedAnywhere() {
+            return getLocalHasVoted() || !!checkCookieHasVoted();
+        }
+
+        // ==================== ОТОБРАЖЕНИЕ ====================
+        function calculateStats(votes) {
+            const total = Object.values(votes).reduce((sum, v) => sum + v, 0);
+            const stats = OPTIONS.map(opt => ({
+                ...opt,
+                count: votes[opt.id] || 0,
+                percent: total > 0 ? Math.round((votes[opt.id] || 0) / total * 100) : 0
+            }));
+            return { total, stats };
+        }
+
+        // ---- Страница голосования ----
+        function renderVotePage(votes, alreadyVoted) {
+            const container = document.getElementById('optionsContainer');
+            const card = document.getElementById('voteCard');
+        // Рендерим кнопки
+            container.innerHTML = OPTIONS.map(opt => `
+                <button class="option-btn${alreadyVoted && opt.id === votedOption ? ' option-btn--voted' : ''}"
+                        data-option="${opt.id}"
+                        ${alreadyVoted ? 'disabled' : ''}>
+                    <span class="option-btn__letter">${opt.letter}</span>
+                    <span class="option-btn__text">${opt.text}</span>
+                    <span class="option-btn__check">✓</span>
+                </button>
+            `).join('');
+
+            // Если уже голосовал — показываем результаты
+            if (alreadyVoted) {
+                card.classList.add('card--voted');
+                renderMiniResults(votes);
+            } else {
+                card.classList.remove('card--voted');
+            }
+
+            // Вешаем обработчики
+            if (!alreadyVoted) {
+                container.querySelectorAll('.option-btn').forEach(btn => {
+                    btn.addEventListener('click', async function() {
+                        const optionId = this.dataset.option;
+                        await submitVote(optionId);
+                    });
+                });
+            }
+        }
+
+        let votedOption = null;
+
+        function renderMiniResults(votes) {
+            const { total, stats } = calculateStats(votes);
+            const container = document.getElementById('miniResults');
+            const totalEl = document.getElementById('miniTotal');
+
+            container.innerHTML = `
+                <p class="mini-results__title">📊 Промежуточные итоги</p>
+                ${stats.map(s => `
+                    <div class="mini-bar">
+                        <div class="mini-bar__label">
+                            <span>${s.emoji} ${s.text}</span>
+                            <span>${s.percent}%</span>
+                        </div>
+                        <div class="mini-bar__track">
+                            <div class="mini-bar__fill${votedOption === s.id ? ' mini-bar__fill--highlight' : ''}"
+                                 style="width: ${Math.max(s.percent, 2)}%"></div>
+                        </div>
+                    </div>
+                `).join('')}
+            `;
+            totalEl.textContent = Всего проголосовало: ${total};
+        }
+
+        // ---- Страница результатов ----
+        function renderResultsPage(votes) {
+            const { total, stats } = calculateStats(votes);
+
+            // Общее количество
+            document.getElementById('resultsTotalCount').textContent = total;
+            document.getElementById('donutTotal').textContent = total;
+
+            // Круговая диаграмма
+            let cumulative = 0;
+            const gradientParts = stats.map(s => {
+                const start = cumulative;
+                cumulative += s.percent || 0;
+                return ${s.color} ${start}% ${cumulative}%;
+            });
+            const donut = document.getElementById('donutChart');
+            donut.style.background = conic-gradient(${gradientParts.join(', ')});
+
+            // Столбчатая диаграмма
+            const barsContainer = document.getElementById('barsContainer');
+            barsContainer.innerHTML = stats.map(s => `
+                <div class="bar-item">
+                    <span class="bar-item__label" style="color: #f0f0f5;">${s.emoji} ${s.text.split(' ').slice(0, 2).join(' ')}</span>
+                    <div class="bar-item__track">
+                        <div class="bar-item__fill" style="width: ${Math.max(s.percent, 3)}%; background: ${s.color}; ${['c', 'd'].includes(s.id) ? 'color: #1a1a2e;' : 'color: #fff;'}">${s.percent}%</div>
+                    </div>
+                    <span class="bar-item__count" style="color: #a0a0c0;">${s.count}</span>
+                </div>
+            `).join('');
+        // Легенда
+            const legendContainer = document.getElementById('legendContainer');
+            legendContainer.innerHTML = stats.map(s => `
+                <div class="legend__item" style="color: #f0f0f5;">
+                    <span class="legend__dot" style="background: ${s.color};"></span>
+                    ${s.emoji} ${s.text}
+                </div>
+            `).join('');
+        }
+
+        // ==================== ГОЛОСОВАНИЕ ====================
+        async function submitVote(optionId) {
+            const votes = await fetchVotes();
+            votes[optionId] = (votes[optionId] || 0) + 1;
+
+            await saveVotes(votes);
+            await markAsVoted();
+            votedOption = optionId;
+
+            // Обновляем UI
+            renderVotePage(votes, true);
+        }
+
+        // ==================== ПЕРЕКЛЮЧЕНИЕ РЕЖИМОВ ====================
+        function switchMode(mode) {
+            const votePage = document.getElementById('votePage');
+            const resultsPage = document.getElementById('resultsPage');
+            const btnVote = document.getElementById('btnVote');
+            const btnResults = document.getElementById('btnResults');
+            const body = document.body;
+
+            if (mode === 'vote') {
+                votePage.classList.remove('hidden');
+                resultsPage.classList.add('hidden');
+                btnVote.classList.add('mode-btn--active');
+                btnResults.classList.remove('mode-btn--active');
+                body.style.background = 'var(--bg)';
+                refreshVotePage();
+            } else {
+                votePage.classList.add('hidden');
+                resultsPage.classList.remove('hidden');
+                btnVote.classList.remove('mode-btn--active');
+                btnResults.classList.add('mode-btn--active');
+                body.style.background = 'var(--bg-dark)';
+                refreshResultsPage();
+            }
+        }
+
+        async function refreshVotePage() {
+            const votes = await fetchVotes();
+            const alreadyVoted = hasVotedAnywhere();
+            // Если голосовал, но не помним за что — просто покажем результаты
+            renderVotePage(votes, alreadyVoted);
+            if (alreadyVoted && !votedOption) {
+                // Попробуем угадать по localStorage
+                const stored = localStorage.getItem('voted_option');
+                if (stored) votedOption = stored;
+            }
+        }
+
+        async function refreshResultsPage() {
+            const votes = await fetchVotes();
+            renderResultsPage(votes);
+        }
+
+        // Сохраняем выбранный вариант
+        const originalSubmitVote = submitVote;
+        submitVote = async function(optionId) {
+            localStorage.setItem('voted_option', optionId);
+            await originalSubmitVote(optionId);
+        };
+
+        // ==================== АВТООБНОВЛЕНИЕ ====================
+        let resultsInterval = null;
+
+        function startAutoRefresh() {
+            stopAutoRefresh();
+            resultsInterval = setInterval(async () => {
+                const resultsPage = document.getElementById('resultsPage');
+                if (!resultsPage.classList.contains('hidden')) {
+                    await refreshResultsPage();
+                }
+                // Также обновляем мини-результаты если открыта страница голосования с состоянием voted
+                const voteCard = document.getElementById('voteCard');
+                if (voteCard.classList.contains('card--voted')) {
+                    const votes = await fetchVotes();
+                    renderMiniResults(votes);
+                }
+            }, 3000); // Обновление каждые 3 секунды
+        }
+
+        function stopAutoRefresh() {
+            if (resultsInterval) {
+                clearInterval(resultsInterval);
+                resultsInterval = null;
+            }
+        }
+        // ==================== ИНИЦИАЛИЗАЦИЯ ====================
+        async function init() {
+            // Проверяем, голосовал ли уже
+            if (hasVotedAnywhere()) {
+                const storedOption = localStorage.getItem('voted_option');
+                if (storedOption) votedOption = storedOption;
+            }
+
+            await refreshVotePage();
+            startAutoRefresh();
+
+            // Если JSONBin не настроен — показываем предупреждение
+            if (JSONBIN_BIN_ID === 'YOUR_BIN_ID') {
+                console.warn('⚠️ JSONBin не настроен! Голоса хранятся только в localStorage этого браузера.');
+                console.warn('⚠️ Для реального использования зарегистрируйтесь на https://jsonbin.io и замените JSONBIN_BIN_ID, JSONBIN_API_KEY, MASTER_KEY');
+            }
+        }
+
+        // Запуск
+        init();
+
+        // Очистка интервала при уходе со страницы
+        window.addEventListener('beforeunload', stopAutoRefresh);
+    </script>
+</body>
+</html>

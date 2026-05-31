@@ -1,0 +1,148 @@
+<style>
+        :root {
+            --bg: #f0f4ff;
+            --card: #ffffff;
+            --primary: #4f6ef7;
+            --primary-hover: #3b54d4;
+            --text: #1e1e2f;
+            --subtext: #5e5e7a;
+            --border: #e0e4f0;
+            --success: #22c55e;
+            --success-bg: #f0fdf6;
+            --shadow: 0 4px 24px rgba(79, 110, 247, 0.08);
+            --radius: 20px;
+            --transition: 0.2s ease;
+
+            /* Тёмная тема для проектора */
+            --bg-dark: #0f0f1a;
+            --card-dark: #1a1a2e;
+            --text-dark: #f0f0f5;
+            --subtext-dark: #a0a0c0;
+            --accent: #6c8cff;
+            --accent2: #ff7eb3;
+            --accent3: #7ef0d4;
+            --accent4: #ffbe5c;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        /* ============ СТРАНИЦА ГОЛОСОВАНИЯ ============ */
+        .vote-page {
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: var(--radius);
+            padding: 32px 24px 28px;
+            width: 100%;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+        }
+
+        .card__icon {
+            display: block;
+            margin: 0 auto 8px;
+            font-size: 40px;
+            text-align: center;
+        }
+
+        .card__title {
+            text-align: center;
+            font-size: clamp(20px, 5vw, 24px);
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 6px;
+            letter-spacing: -0.3px;
+        }
+
+        .card__subtitle {
+            text-align: center;
+            font-size: 14px;
+            color: var(--subtext);
+            margin-bottom: 28px;
+            line-height: 1.4;
+        }
+
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .option-btn {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            width: 100%;
+            padding: 16px 18px;
+            background: #f8f9ff;
+            border: 2px solid var(--border);
+            border-radius: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text);
+            cursor: pointer;
+            transition: var(--transition);
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+            font-family: inherit;
+        }
+
+        .option-btn:hover {
+            border-color: var(--primary);
+            background: #eef1ff;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(79, 110, 247, 0.12);
+        }
+
+        .option-btn:active {
+            transform: scale(0.98);
+            transition: 0.08s ease;
+        }
+
+        .option-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .option-btn--voted {
+            border-color: var(--success) !important;
+            background: var(--success-bg) !important;
+            pointer-events: none;
+        }
+
+        .option-btn__letter {
+            flex-shrink: 0;
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: var(--primary);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 18px;
+        }
